@@ -35,4 +35,10 @@ return [
         ],
     ],
 
+    'dexchange' => [
+        'base_url' => env('DEXCHANGE_BASE_URL', 'https://api.dexchange.sn'),
+        'token' => env('DEXCHANGE_TOKEN'),
+        'webhook_secret' => env('DEXCHANGE_WEBHOOK_SECRET'),
+    ],
+
 ];

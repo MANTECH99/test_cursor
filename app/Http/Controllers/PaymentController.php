@@ -1,0 +1,91 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Jobs\CheckCycleCompletionJob;
+use App\Models\Contribution;
+use App\Models\Cycle;
+use App\Models\Payment;
+use App\Services\DexchangeService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+
+class PaymentController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $payments = $request->user()
+            ->payments()
+            ->latest()
+            ->limit(100)
+            ->get();
+
+        return view('payments.index', compact('payments'));
+    }
+
+    public function payContribution(Request $request, Cycle $cycle, DexchangeService $dexchange): RedirectResponse
+    {
+        $validated = $request->validate([
+            'provider' => ['required', Rule::in(['orange_money', 'wave'])],
+            'phone' => ['nullable', 'string', 'max:30'],
+        ]);
+
+        $user = $request->user();
+        $tontine = $cycle->tontine()->with('members')->firstOrFail();
+
+        abort_unless($tontine->members()->whereKey($user->id)->exists(), 403);
+        abort_unless($cycle->status === 'pending', 400);
+
+        $amount = (int) $tontine->amount_per_cycle;
+        $phone = $validated['phone'] ?? $user->phone;
+        $provider = $validated['provider'];
+        $reference = 'TONTINE-'.$cycle->id.'-'.$user->id.'-'.Str::upper(Str::random(8));
+
+        // Crée/garantit la contribution en pending.
+        $contribution = Contribution::firstOrCreate(
+            ['cycle_id' => $cycle->id, 'user_id' => $user->id],
+            [
+                'tontine_id' => $tontine->id,
+                'amount' => $amount,
+                'payment_method' => $provider,
+                'status' => 'pending',
+            ]
+        );
+
+        if ($contribution->status === 'success') {
+            return back()->withErrors(['provider' => 'Cotisation déjà payée pour ce cycle.']);
+        }
+
+        $init = $dexchange->initiatePayment($amount, $phone, $provider, $reference);
+        if (! $init['ok']) {
+            return back()->withErrors(['provider' => 'Impossible d’initier le paiement. Réessayez.']);
+        }
+
+        $transactionId = (string) $init['transaction_id'];
+
+        Payment::create([
+            'user_id' => $user->id,
+            'type' => 'contribution',
+            'provider' => $provider,
+            'dexchange_transaction_id' => $transactionId,
+            'amount' => $amount,
+            'phone' => $phone,
+            'status' => 'pending',
+            'raw_response' => $init['response'],
+        ]);
+
+        $contribution->payment_method = $provider;
+        $contribution->transaction_id = $transactionId;
+        $contribution->status = 'pending';
+        $contribution->save();
+
+        // Optionnel: lancer une vérification asynchrone de fin de cycle.
+        CheckCycleCompletionJob::dispatch($cycle->id);
+
+        return redirect()->route('tontines.show', $tontine)->with('status', 'Paiement initié. Confirmez sur votre téléphone.');
+    }
+}
+
