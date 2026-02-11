@@ -54,6 +54,7 @@ return [
             'orange_money' => env('DEXCHANGE_SERVICE_CODE_ORANGE', 'OM_SN_CASHOUT'),
         ],
 
+        'timeout' => (int) env('DEXCHANGE_TIMEOUT', 60),
         'webhook_secret' => env('DEXCHANGE_WEBHOOK_SECRET'),
     ],
 

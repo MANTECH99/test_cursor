@@ -36,7 +36,7 @@ class WebhookController extends Controller
         $status = strtoupper((string) (
             $payload['STATUS']
             ?? data_get($payload, 'data.STATUS')
-            $payload['status']
+            ?? $payload['status']
             ?? data_get($payload, 'data.status')
             ?? ''
         ));

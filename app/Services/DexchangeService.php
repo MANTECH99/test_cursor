@@ -24,8 +24,10 @@ class DexchangeService
     protected function http(): PendingRequest
     {
         $token = config('services.dexchange.api_key') ?: config('services.dexchange.token');
+        $timeout = (int) (config('services.dexchange.timeout') ?? 60);
 
-        return Http::timeout(20)
+        return Http::timeout($timeout)
+            ->retry(2, 500)
             ->acceptJson()
             ->asJson()
             ->withHeaders(array_filter([
