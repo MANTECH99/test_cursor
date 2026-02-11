@@ -42,7 +42,8 @@ class PaymentController extends Controller
         $amount = (int) $tontine->amount_per_cycle;
         $phone = $validated['phone'] ?? $user->phone;
         $provider = $validated['provider'];
-        $reference = 'TONTINE-'.$cycle->id.'-'.$user->id.'-'.Str::upper(Str::random(8));
+        // DExchange peut tronquer l'externalTransactionId: on met l'aléatoire au début.
+        $reference = Str::upper(Str::random(12)).'-'.$cycle->id.$user->id;
 
         // Crée/garantit la contribution en pending.
         $contribution = Contribution::firstOrCreate(

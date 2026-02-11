@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -26,13 +28,39 @@ class DexchangeService
         $token = config('services.dexchange.api_key') ?: config('services.dexchange.token');
         $timeout = (int) (config('services.dexchange.timeout') ?? 60);
 
-        return Http::timeout($timeout)
-            ->retry(2, 500)
+        return Http::connectTimeout(10)
+            ->timeout($timeout)
             ->acceptJson()
             ->asJson()
             ->withHeaders(array_filter([
                 'Authorization' => $token ? "Bearer {$token}" : null,
             ]));
+    }
+
+    /**
+     * On évite de "retry" sur timeout/connexion pour ne pas ré-initier
+     * plusieurs fois une transaction non idempotente côté provider.
+     * En revanche, on peut retenter sur erreurs 5xx.
+     */
+    protected function postWithServerRetry(string $url, array $payload): Response
+    {
+        $attempts = 0;
+
+        while (true) {
+            $attempts++;
+
+            try {
+                $response = $this->http()->post($url, $payload);
+            } catch (ConnectionException $e) {
+                throw $e;
+            }
+
+            if (! $response->serverError() || $attempts >= 2) {
+                return $response;
+            }
+
+            usleep(500_000); // 500ms
+        }
     }
 
     /**
@@ -87,10 +115,8 @@ class DexchangeService
         ];
 
         try {
-            $response = $this->http()
-                ->post($url, $payload)
-                ->throw()
-                ->json() ?? [];
+            $resp = $this->postWithServerRetry($url, $payload)->throw();
+            $response = $resp->json() ?? [];
         } catch (\Throwable $e) {
             Log::error('DExchange initiatePayment failed', [
                 'message' => $e->getMessage(),
