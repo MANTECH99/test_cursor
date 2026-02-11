@@ -36,13 +36,24 @@ return [
     ],
 
     'dexchange' => [
-        'base_url' => env('DEXCHANGE_BASE_URL', 'https://api.dexchange.sn'),
-        // Option: URL complète si l'endpoint varie selon l'environnement (prod/sandbox)
-        // Exemple: https://api.dexchange.sn/api/v1/transaction/init
+        // Compat: certains projets utilisent API_URL/API_KEY (recommandé)
+        'api_url' => env('DEXCHANGE_API_URL'),
+        'api_key' => env('DEXCHANGE_API_KEY'),
+
+        // Alternative: construction via base_url + init_path (si tu préfères)
+        'base_url' => env('DEXCHANGE_BASE_URL', 'https://api-m.dexchange.sn'),
         'init_url' => env('DEXCHANGE_INIT_URL'),
-        // Exemple: /api/v1/transaction/init
         'init_path' => env('DEXCHANGE_INIT_PATH', '/api/v1/transaction/init'),
+
+        // Compat: certains projets nomment ça TOKEN (Bearer)
         'token' => env('DEXCHANGE_TOKEN'),
+
+        // Service codes par provider
+        'service_codes' => [
+            'wave' => env('DEXCHANGE_SERVICE_CODE_WAVE', 'WAVE_SN_CASHOUT'),
+            'orange_money' => env('DEXCHANGE_SERVICE_CODE_ORANGE', 'OM_SN_CASHOUT'),
+        ],
+
         'webhook_secret' => env('DEXCHANGE_WEBHOOK_SECRET'),
     ],
 

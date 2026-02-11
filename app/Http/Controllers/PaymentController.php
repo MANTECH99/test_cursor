@@ -59,9 +59,17 @@ class PaymentController extends Controller
             return back()->withErrors(['provider' => 'Cotisation déjà payée pour ce cycle.']);
         }
 
-        $init = $dexchange->initiatePayment($amount, $phone, $provider, $reference);
+        $description = "Cotisation tontine {$tontine->name} — tour {$cycle->cycle_number}";
+
+        $init = $dexchange->initiatePayment($amount, $phone, $provider, $reference, [
+            'description' => $description,
+            'customer_name' => $user->name,
+            'customer_email' => $user->email ?: 'client@example.com',
+            'success_url' => route('payments.index'),
+            'failure_url' => route('payments.index'),
+        ]);
         if (! $init['ok']) {
-            return back()->withErrors(['provider' => 'Impossible d’initier le paiement. Réessayez.']);
+            return back()->withErrors(['provider' => 'Impossible d’initier le paiement. Vérifie le numéro et la config DExchange.']);
         }
 
         $transactionId = (string) $init['transaction_id'];
@@ -85,7 +93,12 @@ class PaymentController extends Controller
         // Optionnel: lancer une vérification asynchrone de fin de cycle.
         CheckCycleCompletionJob::dispatch($cycle->id);
 
-        return redirect()->route('tontines.show', $tontine)->with('status', 'Paiement initié. Confirmez sur votre téléphone.');
+        $paymentUrl = (string) ($init['payment_url'] ?? '');
+        if ($paymentUrl !== '' && (str_starts_with($paymentUrl, 'http://') || str_starts_with($paymentUrl, 'https://'))) {
+            return redirect()->away($paymentUrl);
+        }
+
+        return redirect()->route('tontines.show', $tontine)->with('status', 'Paiement initié. Confirmez sur votre téléphone (ou consulte Paiements pour le lien).');
     }
 }
 
