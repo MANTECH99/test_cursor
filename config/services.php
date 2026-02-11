@@ -37,6 +37,8 @@ return [
 
     'dexchange' => [
         'base_url' => env('DEXCHANGE_BASE_URL', 'https://api.dexchange.sn'),
+        // Exemple: /api/v1/transaction/init
+        'init_path' => env('DEXCHANGE_INIT_PATH', '/api/v1/transaction/init'),
         'token' => env('DEXCHANGE_TOKEN'),
         'webhook_secret' => env('DEXCHANGE_WEBHOOK_SECRET'),
     ],

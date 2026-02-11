@@ -8,6 +8,18 @@ use Illuminate\Support\Facades\Log;
 
 class DexchangeService
 {
+    protected function buildUrl(string $baseUrl, string $pathOrUrl): string
+    {
+        $pathOrUrl = trim($pathOrUrl);
+
+        // Si on fournit une URL complète, on la respecte.
+        if (str_starts_with($pathOrUrl, 'http://') || str_starts_with($pathOrUrl, 'https://')) {
+            return rtrim($pathOrUrl, '/');
+        }
+
+        return rtrim($baseUrl, '/').'/'.ltrim($pathOrUrl, '/');
+    }
+
     protected function http(): PendingRequest
     {
         $token = config('services.dexchange.token');
@@ -28,7 +40,10 @@ class DexchangeService
     public function initiatePayment(int $amount, string $phone, string $provider, string $reference): array
     {
         $baseUrl = rtrim((string) config('services.dexchange.base_url'), '/');
-        $callbackUrl = route('webhooks.dexchange');
+        $webhookSecret = (string) config('services.dexchange.webhook_secret');
+        $callbackUrl = route('webhooks.dexchange', $webhookSecret !== '' ? ['token' => $webhookSecret] : []);
+        $initPath = (string) config('services.dexchange.init_path', '/api/v1/transaction/init');
+        $url = $this->buildUrl($baseUrl, $initPath);
 
         // NOTE: Le schéma exact DExchange peut varier. On centralise l'appel ici
         // pour faciliter l'adaptation sans toucher aux contrôleurs.
@@ -42,12 +57,13 @@ class DexchangeService
 
         try {
             $response = $this->http()
-                ->post("{$baseUrl}/payments", $payload)
+                ->post($url, $payload)
                 ->throw()
                 ->json() ?? [];
         } catch (\Throwable $e) {
             Log::error('DExchange initiatePayment failed', [
                 'message' => $e->getMessage(),
+                'url' => $url,
                 'payload' => $payload,
             ]);
 
