@@ -43,7 +43,8 @@ class DexchangeService
         $webhookSecret = (string) config('services.dexchange.webhook_secret');
         $callbackUrl = route('webhooks.dexchange', $webhookSecret !== '' ? ['token' => $webhookSecret] : []);
         $initPath = (string) config('services.dexchange.init_path', '/api/v1/transaction/init');
-        $url = $this->buildUrl($baseUrl, $initPath);
+        $initUrl = (string) (config('services.dexchange.init_url') ?? '');
+        $url = $initUrl !== '' ? rtrim($initUrl, '/') : $this->buildUrl($baseUrl, $initPath);
 
         // NOTE: Le schéma exact DExchange peut varier. On centralise l'appel ici
         // pour faciliter l'adaptation sans toucher aux contrôleurs.

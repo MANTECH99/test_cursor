@@ -37,6 +37,9 @@ return [
 
     'dexchange' => [
         'base_url' => env('DEXCHANGE_BASE_URL', 'https://api.dexchange.sn'),
+        // Option: URL complète si l'endpoint varie selon l'environnement (prod/sandbox)
+        // Exemple: https://api.dexchange.sn/api/v1/transaction/init
+        'init_url' => env('DEXCHANGE_INIT_URL'),
         // Exemple: /api/v1/transaction/init
         'init_path' => env('DEXCHANGE_INIT_PATH', '/api/v1/transaction/init'),
         'token' => env('DEXCHANGE_TOKEN'),
